@@ -16,7 +16,7 @@
 
 package connectors
 
-import models.NddResponse
+import models.{NddResponse, PrepopulateNddsRequest}
 import models.requests.{ChrisSubmissionRequest, GenerateDdiRefRequest, PaymentPlanDuplicateCheckRequest, WorkingDaysOffsetRequest}
 import models.responses.*
 import play.api.Logging
@@ -122,5 +122,19 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
     http
       .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/advance-notice-details")(hc)
       .execute[Option[AdvanceNoticeResponse]]
+  }
+
+  def prePopulateData(request: PrepopulateNddsRequest)(implicit hc: HeaderCarrier): Future[String] = {
+    http
+      .post(url"$nationalDirectDebitBaseUrl/journey")
+      .withBody(Json.toJson(request))
+      .execute[Either[UpstreamErrorResponse, HttpResponse]]
+      .flatMap {
+        case Right(response) if response.status == OK =>
+          Future.fromTry(Try((response.json \ "nextUrl").as[String]))
+        case Left(upstream) => throw new RuntimeException(s"Failed to pre-populate data: ${upstream.message}")
+        case Right(response) =>
+          throw new RuntimeException(s"Unexpected status while pre-populating data: ${response.status}")
+      }
   }
 }
