@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package models.forms
+package forms
 
 import forms.mappings.Mappings
 import models.*

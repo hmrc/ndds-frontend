@@ -34,7 +34,7 @@ Reference to Testing data: https://confluence.tools.tax.service.gov.uk/x/67m5B
 
 
 ## Test-Only Functionality
-g
+
 To run in test-only mode make sure these values are set in the config:
 ```HOCON
 play.http.router = testOnlyDoNotUseInAppConf.Routes

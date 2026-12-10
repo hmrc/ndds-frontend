@@ -19,7 +19,7 @@ package testOnly.controllers
 import config.FrontendAppConfig
 import connectors.NationalDirectDebitConnector
 import models.*
-import models.forms.PrepopulateForm
+import forms.PrepopulateForm
 import play.api.data.Form
 import play.api.data.Forms.{longNumber, mapping, nonEmptyText}
 import play.api.i18n.{I18nSupport, MessagesApi}
