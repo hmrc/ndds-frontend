@@ -18,10 +18,14 @@ package testOnly.controllers
 
 import config.FrontendAppConfig
 import connectors.NationalDirectDebitConnector
-import models.PrepopulateNddsRequest
+import models.*
+import models.forms.PrepopulateForm
+import play.api.data.Form
+import play.api.data.Forms.{longNumber, mapping, nonEmptyText}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import testOnly.views.html.PrepopulateDataPage
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 
 import javax.inject.{Inject, Singleton}
@@ -31,28 +35,25 @@ import scala.concurrent.ExecutionContext
 class PrepopulateDataController @Inject() (
   prepopulatedDataPage: PrepopulateDataPage,
   val controllerComponents: MessagesControllerComponents,
-  override val messagesApi: MessagesApi,
   connector: NationalDirectDebitConnector
-)(using ExecutionContext, FrontendAppConfig)
+)(using ExecutionContext, HeaderCarrier)
     extends FrontendBaseController
     with I18nSupport {
 
-  private val prepopulateForm: Form[PrepopulateNddsRequest] = Form(
-    mapping(
-      "paymentPlanType"   -> nonEmptyText.transform[PaymentPlanType](PaymentPlanType.apply, _.toString),
-      "directDebitSource" -> nonEmptyText.transform[DirectDebitSource](DirectDebitSource.apply, _.toString),
-      "paymentReference"  -> nonEmptyText,
-      "amountInPence"     -> longNumber(min = 1),
-      "credId"            -> nonEmptyText.transform[CredId](CredId.apply, _.value)
-    )(PrepopulateNddsRequest.apply)(PrepopulateNddsRequest.unapply)
-  )
-
   val onPageLoad: Action[AnyContent] = Action { implicit request =>
-    Ok(prepopulatedDataPage())
+    Ok(prepopulatedDataPage(PrepopulateForm.form))
   }
 
-  def submitPrepopulateData(requestBody: PrepopulateNddsRequest) = Action { implicit request =>
-    val redirectUrl = connector.prePopulateData(requestBody)
+  val submitPrepopulateData: Action[AnyContent] = Action.async { implicit request =>
+    PrepopulateForm.form
+      .bindFromRequest()
+      .fold(
+        formWithErrors => scala.concurrent.Future.successful(BadRequest(prepopulatedDataPage(formWithErrors))),
+        prePopRequest =>
+          connector
+            .prePopulateData(prePopRequest)
+            .map(nextUrl => Redirect(nextUrl, 303))
+      )
   }
 
 }

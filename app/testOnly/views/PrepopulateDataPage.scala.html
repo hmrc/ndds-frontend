@@ -14,68 +14,38 @@
  * limitations under the License.
  *@
 
+@import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text
+@import viewmodels.govuk.all.{ButtonViewModel, ErrorSummaryViewModel, InputViewModel, LabelViewModel}
 @import views.html.components.*
-@import testOnly.controllers.routes@import uk.gov.hmrc.govukfrontend.views.html.components.{FormWithCSRF, GovukButton, GovukErrorSummary, GovukInput}
-@import uk.gov.hmrc.govukfrontend.views.viewmodels.content.Text@import viewmodels.govuk.all.{ButtonViewModel, ErrorSummaryViewModel, InputViewModel, LabelViewModel}
+@import testOnly.controllers.routes
+
 
 @this(
- layout: templates.Layout,
- heading: Header1,
- formWithCSRF: FormWithCSRF,
- govukInput: GovukInput,
- govukButton: GovukButton,
- govukErrorSummary: GovukErrorSummary
-)
+layout: templates.Layout,
+heading: Header1,
+formWithCSRF: FormWithCSRF,
+govukInput: GovukInput,
+govukButton: GovukButton,
+govukErrorSummary: GovukErrorSummary)
+
+@(form: Form[PrepopulateNddsRequest])(implicit request: RequestHeader, messages: Messages)
 
 @layout(
- pageTitle = "Enter data",
- showSignOut = false,
- showBackLink = false) {
-  @heading("Enter details")
+pageTitle = "Prepopulate NDDS data",
+showSignOut = false,
+showBackLink = false) {
+ @heading("Prepopulate NDDS data")
 
-  @if(form.hasErrors) {
-   @govukErrorSummary(ErrorSummaryViewModel(form))
-  }
+ @if(form.hasErrors) {
+  @govukErrorSummary(ErrorSummaryViewModel(form))
+ }
 
-  @formWithCSRF(action = routes.PrepopulateDataController.submitPrepopulateData()) {
-
-  @govukInput(
-    InputViewModel(
-    field = form("paymentPlanType"),
-    label = LabelViewModel("Payment plan type")
-    )
-  )
-  
-  @govukInput(
-    InputViewModel(
-    field = form("directDebitSource"),
-    label = LabelViewModel("Direct debit source")
-    )
-  )
-  
-  @govukInput(
-    InputViewModel(
-    field = form("paymentReference"),
-    label = LabelViewModel("Payment reference")
-    )
-  )
-  
-  @govukInput(
-    InputViewModel(
-    field = form("amountInPence"),
-    label = LabelViewModel("Amount in pence")
-    )
-  )
-  
-  @govukInput(
-    InputViewModel(
-    field = form("credId"),
-    label = LabelViewModel("Credential ID")
-    )
-  )
-  
-  @govukButton(
-    ButtonViewModel(content = Text("Submit"))
-  )
-  }
+ @formWithCSRF(action = routes.PrepopulateDataController.submitPrepopulateData) {
+  @govukInput(InputViewModel(field = form("paymentPlanType"), label = LabelViewModel("Payment plan type")))
+  @govukInput(InputViewModel(field = form("directDebitSource"), label = LabelViewModel("Direct debit source")))
+  @govukInput(InputViewModel(field = form("paymentReference"), label = LabelViewModel("Payment reference")))
+  @govukInput(InputViewModel(field = form("amountInPence"), label = LabelViewModel("Amount in pence")))
+  @govukInput(InputViewModel(field = form("credId"), label = LabelViewModel("Cred ID")))
+  @govukButton(ButtonViewModel(content = Text("Submit")))
+ }
 }

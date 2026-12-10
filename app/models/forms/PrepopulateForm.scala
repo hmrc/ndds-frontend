@@ -16,15 +16,14 @@
 
 package models.forms
 
-import models.{CredId, DirectDebitSource, PaymentPlanType, PrepopulateNddsRequest}
+import forms.mappings.Mappings
+import models.*
 import play.api.data.Forms.*
 import play.api.data.{Form, Mapping}
-import forms.FormErrorHelper
-import forms.mappings.Mappings
 
 case class PrepopulateForm(prepopulateRequest: PrepopulateNddsRequest)
 
-object PrepopulateForm extends FormErrorHelper with Mappings {
+object PrepopulateForm {
 
   private def toPaymentPlanType(value: String): PaymentPlanType =
     PaymentPlanType.values
@@ -40,15 +39,23 @@ object PrepopulateForm extends FormErrorHelper with Mappings {
         throw new IllegalArgumentException(s"Invalid DirectDebitSource: $value")
       )
 
-  def form = {
-    val prepopulateFormMapping: Mapping[PrepopulateNddsRequest] = Form(
+  private val unliftPrepopulate: PrepopulateNddsRequest => Option[
+    (PaymentPlanType, DirectDebitSource, String, Long, CredId)
+  ] = p =>
+    Some(
+      (p.paymentPlanType, p.directDebitSource, p.paymentReference, p.amountInPence, p.credId)
+    )
+
+  def form: Form[PrepopulateNddsRequest] = {
+    val prepopulateFormMapping: Mapping[PrepopulateNddsRequest] =
       mapping(
         "paymentPlanType"   -> nonEmptyText.transform[PaymentPlanType](toPaymentPlanType, _.toString),
         "directDebitSource" -> nonEmptyText.transform[DirectDebitSource](toDirectDebitSource, _.toString),
         "paymentReference"  -> nonEmptyText,
         "amountInPence"     -> longNumber(min = 1),
         "credId"            -> nonEmptyText.transform[CredId](CredId.apply, _.value)
-      )(PrepopulateNddsRequest.apply)(PrepopulateNddsRequest.unapply)
-    )
+      )(PrepopulateNddsRequest.apply)(unliftPrepopulate)
+
+    Form(prepopulateFormMapping)
   }
 }

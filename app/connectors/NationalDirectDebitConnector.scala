@@ -130,9 +130,9 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
       .withBody(Json.toJson(request))
       .execute[Either[UpstreamErrorResponse, HttpResponse]]
       .flatMap {
+        case Left(error) => throw new RuntimeException(s"Failed to pre-populate data: ${error.message}")
         case Right(response) if response.status == OK =>
           Future.fromTry(Try((response.json \ "nextUrl").as[String]))
-        case Left(upstream) => throw new RuntimeException(s"Failed to pre-populate data: ${upstream.message}")
         case Right(response) =>
           throw new RuntimeException(s"Unexpected status while pre-populating data: ${response.status}")
       }
