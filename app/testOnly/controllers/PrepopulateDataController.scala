@@ -25,7 +25,6 @@ import play.api.data.Forms.{longNumber, mapping, nonEmptyText}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import testOnly.views.html.PrepopulateDataPage
-import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 
 import javax.inject.{Inject, Singleton}
@@ -36,7 +35,7 @@ class PrepopulateDataController @Inject() (
   prepopulatedDataPage: PrepopulateDataPage,
   val controllerComponents: MessagesControllerComponents,
   connector: NationalDirectDebitConnector
-)(using ExecutionContext, HeaderCarrier)
+)(using ExecutionContext)
     extends FrontendBaseController
     with I18nSupport {
 
