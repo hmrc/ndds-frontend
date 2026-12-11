@@ -19,3 +19,7 @@ GET   /direct-debits/test-only/clock/reset     testOnly.controllers.ClockControl
 
 GET /direct-debits/test-only/send-to-pta         testOnly.controllers.DirectDebitConfirmationController.showPtaPage
 GET /direct-debits/test-only/send-to-bta         testOnly.controllers.DirectDebitConfirmationController.showBtaPage
+
+
+GET /debit-debits/test-only/prepopulateData         testOnly.controllers.PrepopulateDataController.onPageLoad
+POST /debit-debits/test-only/prepopulateData        testOnly.controllers.PrepopulateDataController.submitPrepopulateData
