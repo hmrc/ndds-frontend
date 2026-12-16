@@ -9,7 +9,8 @@ object SbtUpdatesSettings {
     dependencyUpdatesFailBuild := true,
     (Compile / compile) := ((Compile / compile) dependsOn dependencyUpdates).value,
     dependencyUpdatesFilter -= moduleFilter("org.scala-lang"),
-    dependencyUpdatesFilter -= moduleFilter("org.playframework")
+    dependencyUpdatesFilter -= moduleFilter("org.playframework"),
+    dependencyUpdatesFilter -= moduleFilter("uk.gov.hmrc")
   )
 
 }

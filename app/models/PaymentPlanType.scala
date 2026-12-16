@@ -67,6 +67,8 @@ object PaymentPlanType extends Enumerable.Implicits {
 
   def options3(implicit messages: Messages): Seq[RadioItem] = options(values3, "value3")
 
+  def optionsAll(implicit messages: Messages): Seq[RadioItem] = options(values, "values")
+
   implicit val enumerable: Enumerable[PaymentPlanType] =
     Enumerable(values.map(v => v.toString -> v)*)
 

@@ -16,7 +16,7 @@
 
 package connectors
 
-import models.NddResponse
+import models.{NddResponse, PrepopulatedJourneyData}
 import models.requests.{ChrisSubmissionRequest, GenerateDdiRefRequest, PaymentPlanDuplicateCheckRequest, WorkingDaysOffsetRequest}
 import models.responses.*
 import play.api.Logging
@@ -123,4 +123,5 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
       .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/advance-notice-details")(hc)
       .execute[Option[AdvanceNoticeResponse]]
   }
+
 }
