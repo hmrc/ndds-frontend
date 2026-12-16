@@ -17,7 +17,7 @@
 package testOnly.controllers
 
 import config.FrontendAppConfig
-import connectors.NationalDirectDebitConnector
+import testOnly.connectors.NationalDirectDebitConnector
 import models.*
 import forms.PrepopulateForm
 import play.api.data.Form

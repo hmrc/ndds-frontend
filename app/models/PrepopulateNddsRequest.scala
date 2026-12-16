@@ -22,8 +22,7 @@ final case class PrepopulateNddsRequest(
   paymentPlanType: PaymentPlanType,
   directDebitSource: DirectDebitSource,
   paymentReference: String,
-  amountInPence: Long,
-  credId: CredId
+  amountInPence: Long
 )
 
 object PrepopulateNddsRequest {

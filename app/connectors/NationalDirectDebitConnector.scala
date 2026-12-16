@@ -124,17 +124,4 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
       .execute[Option[AdvanceNoticeResponse]]
   }
 
-  def prePopulateData(request: PrepopulateNddsRequest)(implicit hc: HeaderCarrier): Future[String] = {
-    http
-      .post(url"$nationalDirectDebitBaseUrl/journey")
-      .withBody(Json.toJson(request))
-      .execute[Either[UpstreamErrorResponse, HttpResponse]]
-      .flatMap {
-        case Left(error) => throw new RuntimeException(s"Failed to pre-populate data: ${error.message}")
-        case Right(response) if response.status == OK =>
-          Future.fromTry(Try((response.json \ "nextUrl").as[String]))
-        case Right(response) =>
-          throw new RuntimeException(s"Unexpected status while pre-populating data: ${response.status}")
-      }
-  }
 }

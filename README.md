@@ -52,6 +52,14 @@ able to test time-specific behaviour. Be careful changing the clock as it will a
 not just your session.
 
 
+### /direct-debits/test-only/prepopulateData
+
+Local link: http://localhost:6990/direct-debits/test-only/prepopulateData
+
+On this page you can input data to prepopulate the database with data.
+
+
+
 
 ### License
 

@@ -40,10 +40,10 @@ object PrepopulateForm {
       )
 
   private val unliftPrepopulate: PrepopulateNddsRequest => Option[
-    (PaymentPlanType, DirectDebitSource, String, Long, CredId)
+    (PaymentPlanType, DirectDebitSource, String, Long)
   ] = p =>
     Some(
-      (p.paymentPlanType, p.directDebitSource, p.paymentReference, p.amountInPence, p.credId)
+      (p.paymentPlanType, p.directDebitSource, p.paymentReference, p.amountInPence)
     )
 
   def form: Form[PrepopulateNddsRequest] = {
@@ -52,8 +52,7 @@ object PrepopulateForm {
         "paymentPlanType"   -> nonEmptyText.transform[PaymentPlanType](toPaymentPlanType, _.toString),
         "directDebitSource" -> nonEmptyText.transform[DirectDebitSource](toDirectDebitSource, _.toString),
         "paymentReference"  -> nonEmptyText,
-        "amountInPence"     -> longNumber(min = 1),
-        "credId"            -> nonEmptyText.transform[CredId](CredId.apply, _.value)
+        "amountInPence"     -> longNumber(min = 1)
       )(PrepopulateNddsRequest.apply)(unliftPrepopulate)
 
     Form(prepopulateFormMapping)

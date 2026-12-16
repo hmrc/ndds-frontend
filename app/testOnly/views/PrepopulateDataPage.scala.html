@@ -18,6 +18,7 @@
 @import viewmodels.govuk.all.{ButtonViewModel, ErrorSummaryViewModel, InputViewModel, LabelViewModel}
 @import views.html.components.*
 @import testOnly.controllers.routes
+@import uk.gov.hmrc.govukfrontend.views.html.components._
 
 
 @this(
@@ -25,6 +26,7 @@ layout: templates.Layout,
 heading: Header1,
 formWithCSRF: FormWithCSRF,
 govukInput: GovukInput,
+govukRadios: GovukRadios,
 govukButton: GovukButton,
 govukErrorSummary: GovukErrorSummary)
 
@@ -41,8 +43,26 @@ showBackLink = false) {
  }
 
  @formWithCSRF(action = routes.PrepopulateDataController.submitPrepopulateData) {
-  @govukInput(InputViewModel(field = form("paymentPlanType"), label = LabelViewModel("Payment plan type")))
-  @govukInput(InputViewModel(field = form("directDebitSource"), label = LabelViewModel("Direct debit source")))
+  @govukRadios(Radios(
+   name = "paymentPlanType",
+   fieldset = Some(Fieldset(
+    legend = Some(Legend(
+     content = Text("Payment plan type"),
+     classes = "govuk-fieldset__legend--m"
+    ))
+   )),
+   items = PaymentPlanType.optionsAll
+  ))
+  @govukRadios(Radios(
+   name = "directDebitSource",
+   fieldset = Some(Fieldset(
+    legend = Some(Legend(
+     content = Text("Direct debit source"),
+     classes = "govuk-fieldset__legend--m"
+    ))
+   )),
+   items = DirectDebitSource.options
+  ))
   @govukInput(InputViewModel(field = form("paymentReference"), label = LabelViewModel("Payment reference")))
   @govukInput(InputViewModel(field = form("amountInPence"), label = LabelViewModel("Amount in pence")))
   @govukInput(InputViewModel(field = form("credId"), label = LabelViewModel("Cred ID")))
