@@ -16,7 +16,7 @@
 
 package connectors
 
-import models.{NddResponse, PrepopulateNddsRequest}
+import models.{NddResponse, PrepopulatedJourneyData}
 import models.requests.{ChrisSubmissionRequest, GenerateDdiRefRequest, PaymentPlanDuplicateCheckRequest, WorkingDaysOffsetRequest}
 import models.responses.*
 import play.api.Logging

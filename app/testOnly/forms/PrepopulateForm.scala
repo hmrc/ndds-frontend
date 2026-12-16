@@ -21,7 +21,7 @@ import models.*
 import play.api.data.Forms.*
 import play.api.data.{Form, Mapping}
 
-case class PrepopulateForm(prepopulateRequest: PrepopulateNddsRequest)
+case class PrepopulateForm(prepopulateRequest: PrepopulatedJourneyData)
 
 object PrepopulateForm {
 
@@ -39,21 +39,21 @@ object PrepopulateForm {
         throw new IllegalArgumentException(s"Invalid DirectDebitSource: $value")
       )
 
-  private val unliftPrepopulate: PrepopulateNddsRequest => Option[
+  private val unliftPrepopulate: PrepopulatedJourneyData => Option[
     (PaymentPlanType, DirectDebitSource, String, Long)
   ] = p =>
     Some(
       (p.paymentPlanType, p.directDebitSource, p.paymentReference, p.amountInPence)
     )
 
-  def form: Form[PrepopulateNddsRequest] = {
-    val prepopulateFormMapping: Mapping[PrepopulateNddsRequest] =
+  def form: Form[PrepopulatedJourneyData] = {
+    val prepopulateFormMapping: Mapping[PrepopulatedJourneyData] =
       mapping(
         "paymentPlanType"   -> nonEmptyText.transform[PaymentPlanType](toPaymentPlanType, _.toString),
         "directDebitSource" -> nonEmptyText.transform[DirectDebitSource](toDirectDebitSource, _.toString),
         "paymentReference"  -> nonEmptyText,
         "amountInPence"     -> longNumber(min = 1)
-      )(PrepopulateNddsRequest.apply)(unliftPrepopulate)
+      )(PrepopulatedJourneyData.apply)(unliftPrepopulate)
 
     Form(prepopulateFormMapping)
   }

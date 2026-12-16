@@ -16,10 +16,15 @@
 
 package models
 
-import play.api.libs.json.{Format, Json}
+import play.api.libs.json.{Json, OFormat}
 
-final case class CredId(value: String) extends AnyVal
+final case class PrepopulatedJourneyData(
+  paymentPlanType: PaymentPlanType,
+  directDebitSource: DirectDebitSource,
+  paymentReference: String,
+  amountInPence: Long
+)
 
-object CredId {
-  given Format[CredId] = Json.valueFormat
+object PrepopulatedJourneyData {
+  implicit val format: OFormat[PrepopulatedJourneyData] = Json.format[PrepopulatedJourneyData]
 }

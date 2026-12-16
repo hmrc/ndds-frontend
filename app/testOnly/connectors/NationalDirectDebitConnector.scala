@@ -16,7 +16,7 @@
 
 package testOnly.connectors
 
-import models.{NddResponse, PrepopulateNddsRequest}
+import models.{NddResponse, PrepopulatedJourneyData}
 import models.requests.{ChrisSubmissionRequest, GenerateDdiRefRequest, PaymentPlanDuplicateCheckRequest, WorkingDaysOffsetRequest}
 import models.responses.*
 import play.api.Logging
@@ -31,13 +31,14 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
 
+@Singleton
 class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: HttpClientV2)(implicit ec: ExecutionContext)
     extends HttpReadsInstances
     with Logging {
 
   private val nationalDirectDebitBaseUrl: String = config.baseUrl("national-direct-debit") + "/national-direct-debit"
 
-  def prePopulateData(request: PrepopulateNddsRequest)(implicit hc: HeaderCarrier): Future[String] = {
+  def prePopulateData(request: PrepopulatedJourneyData)(implicit hc: HeaderCarrier): Future[String] = {
     http
       .post(url"$nationalDirectDebitBaseUrl/journey")
       .withBody(Json.toJson(request))

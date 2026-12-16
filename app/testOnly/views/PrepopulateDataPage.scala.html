@@ -30,7 +30,7 @@ govukRadios: GovukRadios,
 govukButton: GovukButton,
 govukErrorSummary: GovukErrorSummary)
 
-@(form: Form[PrepopulateNddsRequest])(implicit request: RequestHeader, messages: Messages)
+@(form: Form[PrepopulatedJourneyData])(implicit request: RequestHeader, messages: Messages)
 
 @layout(
 pageTitle = "Prepopulate NDDS data",
@@ -65,7 +65,6 @@ showBackLink = false) {
   ))
   @govukInput(InputViewModel(field = form("paymentReference"), label = LabelViewModel("Payment reference")))
   @govukInput(InputViewModel(field = form("amountInPence"), label = LabelViewModel("Amount in pence")))
-  @govukInput(InputViewModel(field = form("credId"), label = LabelViewModel("Cred ID")))
   @govukButton(ButtonViewModel(content = Text("Submit")))
  }
 }
