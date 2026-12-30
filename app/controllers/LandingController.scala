@@ -16,18 +16,24 @@
 
 package controllers
 
+import cats.syntax.traverse.*
 import controllers.actions.IdentifierAction
+import models.{PrepopulatedJourneyData, UserAnswers}
+import models.requests.IdentifierRequest
+import pages.PrepopulatedJourneyDataPage
 import play.api.Logging
 import play.api.i18n.I18nSupport
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import repositories.SessionRepository
 import services.NationalDirectDebitService
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 
 import javax.inject.{Inject, Singleton}
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class LandingController @Inject() (nddService: NationalDirectDebitService,
+                                   sessionRepository: SessionRepository,
                                    val controllerComponents: MessagesControllerComponents,
                                    identify: IdentifierAction
                                   )(implicit ec: ExecutionContext)
@@ -36,7 +42,11 @@ class LandingController @Inject() (nddService: NationalDirectDebitService,
     with Logging {
 
   def onPageLoad(): Action[AnyContent] = identify.async { implicit request =>
-    nddService.retrieveAllDirectDebits(request.userId).map { rdsResponse =>
+    for {
+      rdsResponse     <- nddService.retrieveAllDirectDebits(request.userId)
+      prepopulateData <- nddService.getPrepopulatedJourneyData()
+      _               <- prepopulateData.map(storePrepopulateData).sequence
+    } yield {
       if (rdsResponse.directDebitCount == 0) {
         Redirect(routes.SetupDirectDebitPaymentController.onPageLoad())
       } else {
@@ -44,4 +54,10 @@ class LandingController @Inject() (nddService: NationalDirectDebitService,
       }
     }
   }
+
+  private def storePrepopulateData(prepopulateJourneyData: PrepopulatedJourneyData)(using r: IdentifierRequest[?]) = {
+    val userAnswers = UserAnswers(r.userId).setOrException(PrepopulatedJourneyDataPage, prepopulateJourneyData)
+    sessionRepository.set(userAnswers)
+  }
+
 }

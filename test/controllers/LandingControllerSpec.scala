@@ -17,13 +17,16 @@
 package controllers
 
 import base.SpecBase
-import models.NddResponse
+import models.{DirectDebitSource, NddResponse, PaymentPlanType, PrepopulatedJourneyData, UserAnswers}
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
+import org.mockito.Mockito.{verify, when}
 import org.scalatestplus.mockito.MockitoSugar.mock
 import play.api.inject.bind
+import play.api.libs.json.{JsObject, Json}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
+import repositories.SessionRepository
 import services.NationalDirectDebitService
 import uk.gov.hmrc.http.HeaderCarrier
 
@@ -44,6 +47,8 @@ class LandingControllerSpec extends SpecBase {
       running(application) {
         when(mockService.retrieveAllDirectDebits(any())(any(), any()))
           .thenReturn(Future.successful(NddResponse(0, Seq())))
+        when(mockService.getPrepopulatedJourneyData()(any()))
+          .thenReturn(Future.successful(None))
 
         val request = FakeRequest(GET, routes.LandingController.onPageLoad().url)
         val result = route(application, request).value
@@ -61,9 +66,10 @@ class LandingControllerSpec extends SpecBase {
         .build()
 
       running(application) {
-
         when(mockService.retrieveAllDirectDebits(any())(any(), any()))
           .thenReturn(Future.successful(NddResponse(2, Seq())))
+        when(mockService.getPrepopulatedJourneyData()(any()))
+          .thenReturn(Future.successful(None))
 
         val request = FakeRequest(GET, routes.LandingController.onPageLoad().url)
         val result = route(application, request).value
@@ -88,6 +94,36 @@ class LandingControllerSpec extends SpecBase {
         redirectLocation(result).value mustBe controllers.routes.YourDirectDebitInstructionsController.onPageLoad().url
       }
     }
+
+    "must store prepopulate journey data if data is found" in {
+      val mockSessionRepository = mock[SessionRepository]
+
+      val application = applicationBuilder(userAnswers = None)
+        .overrides(
+          bind[NationalDirectDebitService].toInstance(mockService),
+          bind[SessionRepository].toInstance(mockSessionRepository)
+        )
+        .build()
+
+      running(application) {
+        when(mockService.retrieveAllDirectDebits(any())(any(), any()))
+          .thenReturn(Future.successful(NddResponse(0, Seq())))
+        when(mockService.getPrepopulatedJourneyData()(any()))
+          .thenReturn(Future.successful(Some(dummyPrepopulatedJourneyData)))
+        when(mockSessionRepository.set(any())).thenReturn(Future.successful(true))
+
+        val request = FakeRequest(GET, routes.LandingController.onPageLoad().url)
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustBe controllers.routes.SetupDirectDebitPaymentController.onPageLoad().url
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+        verify(mockSessionRepository).set(captor.capture())
+        captor.getValue.data mustBe JsObject(Map("prepopulateJourneyData" -> Json.toJson(dummyPrepopulatedJourneyData)))
+      }
+    }
+
   }
 
 }

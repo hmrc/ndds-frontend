@@ -25,7 +25,7 @@ import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar
-import pages.{DirectDebitSourcePage, PaymentPlanTypePage}
+import pages.{DirectDebitSourcePage, PaymentPlanTypePage, PrepopulatedJourneyDataPage}
 import play.api.data.Form
 import play.api.inject.bind
 import play.api.mvc.Call
@@ -96,7 +96,6 @@ class PaymentPlanTypeControllerSpec extends SpecBase with MockitoSugar {
     }
 
     "must populate the view correctly on a GET when the question has previously been answered for values2 header" in {
-
       val userAnswers = UserAnswers(userAnswersId)
         .setOrException(DirectDebitSourcePage, TC)
         .set(PaymentPlanTypePage, PaymentPlanType.values2.head)
@@ -114,6 +113,34 @@ class PaymentPlanTypeControllerSpec extends SpecBase with MockitoSugar {
         contentAsString(result) must include(PaymentPlanType.values2.head.toString)
       }
     }
+
+    "must populate the view correctly on a GET when there is prepopulated data and " +
+      "the question has not previously been answered" in {
+        val userAnswers = UserAnswers(userAnswersId)
+          .setOrException(DirectDebitSourcePage, TC)
+          .set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData.copy(paymentPlanType = PaymentPlanType.SinglePaymentPlan))
+          .success
+          .value
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers)).build()
+        val view = application.injector.instanceOf[PaymentPlanTypeView]
+        val appConfig = application.injector.instanceOf[FrontendAppConfig]
+
+        running(application) {
+          val request = FakeRequest(GET, paymentPlanTypeRoute)
+
+          val result = route(application, request).value
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual
+            view(
+              form(Some(TC)).fill(PaymentPlanType.SinglePaymentPlan),
+              NormalMode,
+              Some(TC),
+              appConfig.hmrcHelplineUrl,
+              Call("GET", directDebitSourceRoute)
+            )(request, messages(application)).toString
+        }
+      }
 
     "must redirect to the next page when valid data is submitted" in {
 

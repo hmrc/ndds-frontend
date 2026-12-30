@@ -17,7 +17,7 @@
 package base
 
 import controllers.actions.*
-import models.UserAnswers
+import models.{DirectDebitSource, PaymentPlanType, PrepopulatedJourneyData, UserAnswers}
 import models.responses.{DirectDebitDetails, PaymentPlanDetails, PaymentPlanResponse}
 import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatest.freespec.AnyFreeSpec
@@ -31,7 +31,7 @@ import play.api.test.FakeRequest
 
 import java.time.{LocalDate, LocalDateTime}
 
-trait SpecBase extends AnyFreeSpec with Matchers with TryValues with OptionValues with ScalaFutures with IntegrationPatience with BeforeAndAfterEach {
+trait SpecBase extends AnyFreeSpec, Matchers, TryValues, OptionValues, ScalaFutures, IntegrationPatience, BeforeAndAfterEach {
 
   val userAnswersId: String = "id"
 
@@ -69,6 +69,13 @@ trait SpecBase extends AnyFreeSpec with Matchers with TryValues with OptionValue
         paymentPlanEditable       = true
       )
     )
+
+  val dummyPrepopulatedJourneyData = PrepopulatedJourneyData(
+    PaymentPlanType.SinglePaymentPlan,
+    DirectDebitSource.CT,
+    "ref",
+    123L
+  )
 
   def emptyUserAnswers: UserAnswers = UserAnswers(userAnswersId)
 

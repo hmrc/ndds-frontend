@@ -46,7 +46,7 @@ import java.time.*
 import scala.concurrent.ExecutionContext.global
 import scala.concurrent.{ExecutionContext, Future}
 
-class NationalDirectDebitServiceSpec extends SpecBase with MockitoSugar with DirectDebitDetailsData {
+class NationalDirectDebitServiceSpec extends SpecBase, MockitoSugar, DirectDebitDetailsData {
 
   override def beforeEach(): Unit = {
     super.beforeEach()
@@ -2262,5 +2262,23 @@ class NationalDirectDebitServiceSpec extends SpecBase with MockitoSugar with Dir
       verify(mockConnector, atLeastOnce())
         .isDuplicatePaymentPlan(any(), any())(any())
     }
+  }
+
+  "deletePrepopulatedJourneyData" - {
+
+    "must remove prepopulated journey data successfully" in {
+      val userAnswers = emptyUserAnswers
+        .setOrException(DirectDebitSourcePage, DirectDebitSource.SA)
+        .setOrException(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData)
+
+      when(mockConnector.deletePrepopulatedJourneyData()(any()))
+        .thenReturn(Future.successful(()))
+
+      val result = service.deletePrepopulatedJourneyData(userAnswers).futureValue
+      result shouldBe userAnswers.remove(PrepopulatedJourneyDataPage).success.value
+
+      verify(mockConnector).deletePrepopulatedJourneyData()(any())
+    }
+
   }
 }

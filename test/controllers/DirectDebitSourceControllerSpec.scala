@@ -22,15 +22,16 @@ import models.{DirectDebitSource, NddDetails, NormalMode, UserAnswers}
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.{verify, when}
+import org.mockito.Mockito.{description, never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
-import pages.{CreateConfirmationPage, DirectDebitSourcePage}
+import pages.{CreateConfirmationPage, DirectDebitSourcePage, PrepopulatedJourneyDataPage}
 import play.api.inject.bind
 import play.api.mvc.Call
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import queries.ExistingDirectDebitIdentifierQuery
 import repositories.SessionRepository
+import services.NationalDirectDebitService
 import views.html.DirectDebitSourceView
 
 import java.time.LocalDateTime
@@ -86,6 +87,30 @@ class DirectDebitSourceControllerSpec extends SpecBase with MockitoSugar {
         ).toString
       }
     }
+
+    "must populate the view correctly on a GET when there is prepopulated journey data and the question " +
+      "has not previously been answered" in {
+        val userAnswers = UserAnswers(userAnswersId).set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData).success.value
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers)).build()
+
+        running(application) {
+          val request = FakeRequest(GET, directDebitSourceRoute)
+
+          val view = application.injector.instanceOf[DirectDebitSourceView]
+
+          val result = route(application, request).value
+
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual view(form.fill(dummyPrepopulatedJourneyData.directDebitSource),
+                                                 NormalMode,
+                                                 Call("GET", ConfirmAuthorityRoute)
+                                                )(
+            request,
+            messages(application)
+          ).toString
+        }
+      }
 
     "must redirect to the next page when valid data is submitted" in {
 
@@ -190,6 +215,52 @@ class DirectDebitSourceControllerSpec extends SpecBase with MockitoSugar {
         val savedAnswers = captor.getValue
         savedAnswers.get(CreateConfirmationPage) mustBe None
         savedAnswers.get(DirectDebitSourcePage) mustBe Some(DirectDebitSource.SA)
+      }
+    }
+
+    Seq(
+      (true, ""),
+      (false, "not ")
+    ).foreach { (isDifferent, description) =>
+      s"must ${description}clear prepopulate journey data if ${description}selecting a different source" in {
+        val mockSessionRepository = mock[SessionRepository]
+        val mockService = mock[NationalDirectDebitService]
+
+        val userAnswersWithPrepopulateData = UserAnswers(userAnswersId)
+          .set(
+            PrepopulatedJourneyDataPage,
+            dummyPrepopulatedJourneyData.copy(directDebitSource = DirectDebitSource.SDLT)
+          )
+          .success
+          .value
+
+        val application =
+          applicationBuilder(userAnswers = Some(userAnswersWithPrepopulateData))
+            .overrides(
+              bind[Navigator].toInstance(new FakeNavigator(onwardRoute)),
+              bind[SessionRepository].toInstance(mockSessionRepository),
+              bind[NationalDirectDebitService].toInstance(mockService)
+            )
+            .build()
+
+        running(application) {
+          when(mockService.deletePrepopulatedJourneyData(any())(any())) thenReturn Future.successful(emptyUserAnswers)
+          when(mockSessionRepository.set(any())) thenReturn Future.successful(true)
+
+          val source = if (isDifferent) DirectDebitSource.CT else DirectDebitSource.SDLT
+          val request =
+            FakeRequest(POST, directDebitSourceRoute)
+              .withFormUrlEncodedBody(("value", source.toString))
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+
+          if (isDifferent)
+            verify(mockService).deletePrepopulatedJourneyData(any())(any())
+          else
+            verify(mockService, never).deletePrepopulatedJourneyData(any())(any())
+        }
       }
     }
 

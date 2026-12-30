@@ -22,15 +22,16 @@ import models.DirectDebitSource.{MGD, SA, TC, VAT}
 import models.{DirectDebitSource, NormalMode, PaymentPlanType, UserAnswers}
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{times, verify, when}
+import org.mockito.Mockito.{never, times, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
-import pages.{DirectDebitSourcePage, PaymentPlanTypePage, PaymentReferencePage}
+import pages.{DirectDebitSourcePage, PaymentPlanTypePage, PaymentReferencePage, PrepopulatedJourneyDataPage}
 import play.api.data.Form
 import play.api.inject.bind
 import play.api.mvc.Call
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import repositories.SessionRepository
+import services.NationalDirectDebitService
 import views.html.PaymentReferenceView
 
 import scala.concurrent.Future
@@ -159,6 +160,75 @@ class PaymentReferenceControllerSpec extends SpecBase with MockitoSugar {
       }
     }
 
+    "must populate the view correctly on a GET when there is prepopulated journey data and " +
+      "the question has not previously been answered" in {
+        val userAnswers = UserAnswers(userAnswersId)
+          .set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData)
+          .success
+          .value
+          .setOrException(DirectDebitSourcePage, TC)
+
+        val mockService = mock[NationalDirectDebitService]
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .overrides(bind[NationalDirectDebitService].toInstance(mockService))
+          .build()
+
+        running(application) {
+          val request = FakeRequest(GET, paymentReferenceRoute.url)
+          val result = route(application, request).value
+
+          val paymentReferenceView = application.injector.instanceOf[PaymentReferenceView]
+          val form = formFor(Some(TC))
+
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual paymentReferenceView(
+            form.fill(dummyPrepopulatedJourneyData.paymentReference),
+            NormalMode,
+            Some(TC),
+            Call("GET", paymentPlanTypeRoute.url)
+          )(request, messages(application)).toString
+
+          verify(mockService, never()).deletePrepopulatedJourneyData(any())(any())
+        }
+      }
+
+    "must clear prepopulated journey data if the payment plan type is different than the one stored" in {
+      val userAnswers = UserAnswers(userAnswersId)
+        .set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData.copy(paymentPlanType = PaymentPlanType.VariablePaymentPlan))
+        .success
+        .value
+        .setOrException(DirectDebitSourcePage, TC)
+
+      val mockService = mock[NationalDirectDebitService]
+      val application = applicationBuilder(userAnswers = Some(userAnswers))
+        .overrides(bind[NationalDirectDebitService].toInstance(mockService))
+        .build()
+
+      running(application) {
+        when(mockService.deletePrepopulatedJourneyData(any())(any())).thenReturn(
+          Future.successful(
+            UserAnswers(userAnswersId).setOrException(DirectDebitSourcePage, TC)
+          )
+        )
+
+        val request = FakeRequest(GET, paymentReferenceRoute.url)
+        val result = route(application, request).value
+
+        val paymentReferenceView = application.injector.instanceOf[PaymentReferenceView]
+        val form = formFor(Some(TC))
+
+        status(result) mustEqual OK
+        contentAsString(result) mustEqual paymentReferenceView(
+          form,
+          NormalMode,
+          Some(TC),
+          Call("GET", paymentPlanTypeRoute.url)
+        )(request, messages(application)).toString
+
+        verify(mockService).deletePrepopulatedJourneyData(eqTo(userAnswers))(any())
+      }
+    }
+
     "must redirect to the next page when valid data is submitted" in {
       val mockSessionRepository = mock[SessionRepository]
       when(mockSessionRepository.set(any())) thenReturn Future.successful(true)
@@ -258,5 +328,44 @@ class PaymentReferenceControllerSpec extends SpecBase with MockitoSugar {
         redirectLocation(result).value mustEqual routes.PaymentAmountController.onPageLoad(NormalMode).url
       }
     }
+
+    Seq(
+      (true, ""),
+      (false, "not ")
+    ).foreach { (isDifferent, description) =>
+      s"must ${description}clear prepopulated journey data if the reference submitted is ${description}different" in {
+        val prepopulatedPaymentReference = "1111111111K"
+        val userAnswers = UserAnswers("id")
+          .setOrException(DirectDebitSourcePage, DirectDebitSource.SA)
+          .setOrException(PaymentPlanTypePage, PaymentPlanType.SinglePaymentPlan)
+          .setOrException(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData.copy(paymentReference = prepopulatedPaymentReference))
+
+        val mockService = mock[NationalDirectDebitService]
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .overrides(bind[NationalDirectDebitService].toInstance(mockService))
+          .build()
+
+        running(application) {
+          when(mockService.deletePrepopulatedJourneyData(any())(any())).thenReturn(
+            Future.successful(userAnswers)
+          )
+
+          val request =
+            FakeRequest(POST, paymentReferenceRoute.url)
+              .withFormUrlEncodedBody(("value", if (isDifferent) "1234567895K" else prepopulatedPaymentReference))
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual routes.PaymentAmountController.onPageLoad(NormalMode).url
+
+          if (isDifferent)
+            verify(mockService).deletePrepopulatedJourneyData(any())(any())
+          else
+            verify(mockService, never()).deletePrepopulatedJourneyData(any())(any())
+        }
+      }
+    }
+
   }
 }

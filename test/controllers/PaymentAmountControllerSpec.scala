@@ -22,14 +22,15 @@ import models.DirectDebitSource.PAYE
 import models.{NormalMode, UserAnswers}
 import navigation.{FakeNavigator, Navigator}
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
+import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
-import pages.{DirectDebitSourcePage, PaymentAmountPage}
+import pages.{DirectDebitSourcePage, PaymentAmountPage, PrepopulatedJourneyDataPage}
 import play.api.inject.bind
 import play.api.mvc.Call
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import repositories.SessionRepository
+import services.NationalDirectDebitService
 import views.html.PaymentAmountView
 
 import scala.concurrent.Future
@@ -49,6 +50,7 @@ class PaymentAmountControllerSpec extends SpecBase with MockitoSugar {
   "PaymentAmount Controller" - {
 
     lazy val paymentReferenceRoute = routes.PaymentReferenceController.onPageLoad(NormalMode).url
+
     "must return OK and the correct view for a GET" in {
       val application = applicationBuilder(userAnswers = Some(emptyUserAnswers)).build()
 
@@ -79,6 +81,26 @@ class PaymentAmountControllerSpec extends SpecBase with MockitoSugar {
                                                                                                                       ).toString
       }
     }
+
+    "must populate the view correctly on a GET when there is prepopulate journey data and " +
+      "the question has not previously been answered" in {
+        val userAnswers = UserAnswers(userAnswersId).set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData).success.value
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers)).build()
+
+        running(application) {
+          val request = FakeRequest(GET, paymentAmountRoute)
+          val result = route(application, request).value
+
+          val view = application.injector.instanceOf[PaymentAmountView]
+
+          status(result) mustEqual OK
+          contentAsString(result) mustEqual view(form.fill(BigDecimal(dummyPrepopulatedJourneyData.amountInPence) / 100),
+                                                 NormalMode,
+                                                 Call("GET", paymentReferenceRoute)
+                                                )(request, messages(application)).toString
+        }
+      }
 
     "must return OK and the correct view for a GET when DirectDebitSourcePage is PAYE" in {
       val userAnswers = emptyUserAnswers.set(DirectDebitSourcePage, PAYE).success.value
@@ -165,6 +187,50 @@ class PaymentAmountControllerSpec extends SpecBase with MockitoSugar {
       }
     }
 
+    Seq(
+      (true, ""),
+      (false, "not ")
+    ).foreach { (isDifferent, description) =>
+      s"must ${description}clear prepopulated journey data if the amount submitted is ${description}different" in {
+        val prepopulatedAmount = 45678L
+        val userAnswers =
+          UserAnswers(userAnswersId)
+            .set(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData.copy(amountInPence = prepopulatedAmount))
+            .success
+            .value
+
+        val mockSessionRepository = mock[SessionRepository]
+        val mockService = mock[NationalDirectDebitService]
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .overrides(
+            bind[Navigator].toInstance(new FakeNavigator(onwardRoute)),
+            bind[SessionRepository].toInstance(mockSessionRepository),
+            bind[NationalDirectDebitService].toInstance(mockService)
+          )
+          .build()
+
+        running(application) {
+          when(mockService.deletePrepopulatedJourneyData(any())(any())) thenReturn Future.successful(emptyUserAnswers)
+          when(mockSessionRepository.set(any())) thenReturn Future.successful(true)
+
+          val request = FakeRequest(POST, paymentAmountRoute)
+            .withFormUrlEncodedBody(
+              "value" -> (if (isDifferent) validAnswer.toString else "456.78")
+            )
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual onwardRoute.url
+
+          if (isDifferent)
+            verify(mockService).deletePrepopulatedJourneyData(any())(any())
+          else
+            verify(mockService, never).deletePrepopulatedJourneyData(any())(any())
+        }
+      }
+    }
     "must return a Bad Request and errors when invalid data is submitted" in {
       val application = applicationBuilder(userAnswers = Some(emptyUserAnswers)).build()
 
