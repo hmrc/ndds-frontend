@@ -22,7 +22,7 @@ import models.DirectDebitSource.{MGD, singlePlanDirectDebitSources}
 import models.PaymentPlanType.VariablePaymentPlan
 import models.requests.*
 import models.responses.*
-import models.{NddResponse, NextPaymentValidationResult, PaymentPlanType, UserAnswers}
+import models.{NddResponse, NextPaymentValidationResult, PaymentPlanType, PrepopulatedJourneyData, UserAnswers}
 import pages.*
 import play.api.Logging
 import queries.{DirectDebitReferenceQuery, ExistingDirectDebitIdentifierQuery, PaymentPlansCountQuery}
@@ -106,6 +106,16 @@ class NationalDirectDebitService @Inject() (nddConnector: NationalDirectDebitCon
       }
     }
   }
+
+  def getPrepopulatedJourneyData()(implicit hc: HeaderCarrier): Future[Option[PrepopulatedJourneyData]] =
+    nddConnector.getPrepopulatedJourneyData()
+
+  // delete prepopulated data from journey and from store in backend
+  def deletePrepopulatedJourneyData(userAnswers: UserAnswers)(implicit hc: HeaderCarrier): Future[UserAnswers] =
+    for {
+      newAnswers <- Future.fromTry(userAnswers.remove(PrepopulatedJourneyDataPage))
+      _          <- nddConnector.deletePrepopulatedJourneyData()
+    } yield newAnswers
 
   private def calculateEarliestDate(
     userAnswers: UserAnswers,

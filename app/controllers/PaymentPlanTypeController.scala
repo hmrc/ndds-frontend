@@ -21,7 +21,7 @@ import controllers.actions.*
 import forms.PaymentPlanTypeFormProvider
 import models.{DirectDebitSource, Mode, PaymentPlanType}
 import navigation.Navigator
-import pages.{DirectDebitSourcePage, PaymentPlanTypePage}
+import pages.{DirectDebitSourcePage, PaymentPlanTypePage, PrepopulatedJourneyDataPage}
 import play.api.Logging
 import play.api.data.Form
 import play.api.i18n.{I18nSupport, MessagesApi}
@@ -55,7 +55,8 @@ class PaymentPlanTypeController @Inject() (
     val selectedAnswers = answers.get(DirectDebitSourcePage)
     val form: Form[PaymentPlanType] = formProvider(selectedAnswers)
     val preparedForm = answers.get(PaymentPlanTypePage) match {
-      case None        => form
+      case None =>
+        answers.get(PrepopulatedJourneyDataPage).fold(form)(prepopulatedData => form.fill(prepopulatedData.paymentPlanType))
       case Some(value) => form.fill(value)
     }
     Ok(

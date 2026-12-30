@@ -20,12 +20,15 @@ import config.FrontendAppConfig
 import controllers.actions.*
 import forms.PaymentReferenceFormProvider
 import models.DirectDebitSource.{MGD, SA, TC}
-import models.{DirectDebitSource, Mode}
+import models.requests.DataRequest
+import models.{DirectDebitSource, Mode, PaymentPlanType, UserAnswers}
 import navigation.Navigator
-import pages.{CreateConfirmationPage, DirectDebitSourcePage, PaymentReferencePage}
+import pages.{CreateConfirmationPage, DirectDebitSourcePage, PaymentPlanTypePage, PaymentReferencePage, PrepopulatedJourneyDataPage}
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, Call, MessagesControllerComponents}
 import repositories.SessionRepository
+import services.NationalDirectDebitService
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import validation.ReferenceTypeValidatorMap
 import views.html.PaymentReferenceView
@@ -42,6 +45,7 @@ class PaymentReferenceController @Inject() (
   getData: DataRetrievalAction,
   requireData: DataRequiredAction,
   formProvider: PaymentReferenceFormProvider,
+  nationalDirectDebitService: NationalDirectDebitService,
   val controllerComponents: MessagesControllerComponents,
   view: PaymentReferenceView,
   appConfig: FrontendAppConfig
@@ -56,22 +60,35 @@ class PaymentReferenceController @Inject() (
       routes.DirectDebitSourceController.onPageLoad(mode)
     }
 
-  def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) { implicit request =>
-    val answers = request.userAnswers
-    val selectedAnswers = answers.get(DirectDebitSourcePage)
-    val dds = selectedAnswers.flatMap(dds => DirectDebitSource.objectMap.get(dds.toString))
-    val result = dds.flatMap(v => ReferenceTypeValidatorMap.validatorType(v))
+  // this is the first time we know what the payment plan type is - check if we need to delete prepop data based on plan type
+  private def getUserAnswers(using r: DataRequest[?]): Future[UserAnswers] = {
+    val userAnswers = r.userAnswers
+    val paymentPlanType = userAnswers.get(PaymentPlanTypePage).getOrElse(PaymentPlanType.SinglePaymentPlan)
 
-    result match {
-      case None =>
-        Redirect(navigator.nextPage(PaymentReferencePage, mode, answers))
-      case Some(_) =>
-        val form = formProvider(selectedAnswers, None)
-        val preparedForm = answers.get(PaymentReferencePage) match {
-          case None        => form
-          case Some(value) => form.fill(value)
-        }
-        Ok(view(preparedForm, mode, selectedAnswers, backLocation(selectedAnswers, mode)))
+    if (userAnswers.get(PrepopulatedJourneyDataPage).exists(_.paymentPlanType != paymentPlanType))
+      nationalDirectDebitService.deletePrepopulatedJourneyData(userAnswers)
+    else
+      Future.successful(userAnswers)
+  }
+
+  def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData).async { implicit request =>
+    getUserAnswers.map { answers =>
+      val selectedAnswers = answers.get(DirectDebitSourcePage)
+      val dds = selectedAnswers.flatMap(dds => DirectDebitSource.objectMap.get(dds.toString))
+      val result = dds.flatMap(v => ReferenceTypeValidatorMap.validatorType(v))
+
+      result match {
+        case None =>
+          Redirect(navigator.nextPage(PaymentReferencePage, mode, answers))
+        case Some(_) =>
+          val form = formProvider(selectedAnswers, None)
+          val preparedForm = answers.get(PaymentReferencePage) match {
+            case None =>
+              answers.get(PrepopulatedJourneyDataPage).fold(form)(prepopulatedData => form.fill(prepopulatedData.paymentReference))
+            case Some(value) => form.fill(value)
+          }
+          Ok(view(preparedForm, mode, selectedAnswers, backLocation(selectedAnswers, mode)))
+      }
     }
   }
 
@@ -88,20 +105,29 @@ class PaymentReferenceController @Inject() (
       result match {
         case None =>
           Future.successful(Redirect(navigator.nextPage(PaymentReferencePage, mode, answers)))
-        case Some(serviceType) =>
-          val form = formProvider(selectedAnswers, Some(serviceType))
+        case Some(validator) =>
+          val form = formProvider(selectedAnswers, Some(validator))
           form
             .bindFromRequest()
             .fold(
               formWithErrors => Future.successful(BadRequest(view(formWithErrors, mode, selectedAnswers, backLocation(selectedAnswers, mode)))),
               value =>
                 for {
-                  updatedAnswers <- Future.fromTry(request.userAnswers.set(PaymentReferencePage, value))
+                  updatedAnswers <- updateAnswers(value, request.userAnswers)
                   _ <-
                     sessionRepository.set(updatedAnswers)
                 } yield Redirect(navigator.nextPage(PaymentReferencePage, mode, updatedAnswers))
             )
       }
     }
+  }
+
+  private def updateAnswers(reference: String, userAnswers: UserAnswers)(using HeaderCarrier): Future[UserAnswers] = {
+    val newAnswers = Future.fromTry(userAnswers.set(PaymentReferencePage, reference))
+
+    if (userAnswers.get(PrepopulatedJourneyDataPage).exists(_.paymentReference != reference))
+      newAnswers.flatMap(nationalDirectDebitService.deletePrepopulatedJourneyData)
+    else
+      newAnswers
   }
 }

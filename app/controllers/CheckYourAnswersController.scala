@@ -329,7 +329,9 @@ class CheckYourAnswersController @Inject() (
             for {
               updated1 <- Future.fromTry(ua.set(CheckYourAnswerPage, GenerateDdiRefResponse(ddiRefNumber = ddiRefNumber)))
               updated2 <- Future.fromTry(updated1.set(CreateConfirmationPage, true))
-              _        <- sessionRepository.set(updated2)
+              updated3 <- if (updated2.get(PrepopulatedJourneyDataPage).nonEmpty) nddService.deletePrepopulatedJourneyData(updated2)
+                          else Future.successful(updated2)
+              _ <- sessionRepository.set(updated3)
             } yield {
               Redirect(routes.DirectDebitConfirmationController.onPageLoad())
             }

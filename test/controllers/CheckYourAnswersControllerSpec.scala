@@ -1223,6 +1223,66 @@ class CheckYourAnswersControllerSpec extends SpecBase with SummaryListFluency {
         }
       }
 
+      "must remove prepopulate journey data if it was present" in {
+        val startDate = LocalDate.of(2025, 7, 1)
+        val endDate = LocalDate.of(2025, 7, 25)
+        val validStartDateDetails = PlanStartDateDetails(startDate, "2025-7-1")
+        val userAnswers = emptyUserAnswers
+          .setOrException(DirectDebitSourcePage, DirectDebitSource.MGD)
+          .setOrException(PaymentPlanTypePage, PaymentPlanType.BudgetPaymentPlan)
+          .setOrException(PaymentReferencePage, "1234567")
+          .setOrException(PaymentsFrequencyPage, PaymentsFrequency.Monthly)
+          .setOrException(RegularPaymentAmountPage, 120)
+          .setOrException(PlanStartDatePage, validStartDateDetails)
+          .setOrException(PlanEndDatePage, endDate)
+          .setOrException(AddPaymentPlanEndDatePage, true)
+          .setOrException(YourBankDetailsPage, YourBankDetailsWithAuddisStatus("Test", "123456", "12345678", false, false))
+          .setOrException(BankDetailsAddressPage, BankAddress(Seq("line 1"), Some("Town"), Country("UK"), Some("NE5 2DH")))
+          .setOrException(BankDetailsBankNamePage, "Barclays")
+          .setOrException(pages.MacValuePage, "valid-mac")
+          .setOrException(PrepopulatedJourneyDataPage, dummyPrepopulatedJourneyData)
+
+        when(mockNddService.isDuplicatePlanSetupAmendAndAddPaymentPlan(any(), any(), any(), any())(any(), any()))
+          .thenReturn(Future.successful(DuplicateCheckResponse(false)))
+        when(mockNddService.getFutureWorkingDays(any(), any())(any()))
+          .thenReturn(Future.successful(Some(EarliestPaymentDate("2025-07-01"))))
+        when(mockNddService.generateNewDdiReference(any())(any()))
+          .thenReturn(Future.successful(Some(GenerateDdiRefResponse("testRefNo"))))
+        when(mockNddService.submitChrisData(any())(any()))
+          .thenReturn(Future.successful(true))
+        when(
+          mockMacGenerator.generateMac(
+            any[String],
+            any[String],
+            any[String],
+            any[Seq[String]],
+            any[Option[String]],
+            any[Option[String]],
+            any[String],
+            any[String]
+          )
+        ).thenReturn("valid-mac")
+        when(mockNddService.deletePrepopulatedJourneyData(any())(any()))
+          .thenReturn(Future.successful(userAnswers.remove(PrepopulatedJourneyDataPage).success.value))
+
+        val application = applicationBuilder(userAnswers = Some(userAnswers))
+          .overrides(
+            bind[NationalDirectDebitService].toInstance(mockNddService),
+            bind[MacGenerator].toInstance(mockMacGenerator)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.CheckYourAnswersController.onSubmit().url)
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual routes.DirectDebitConfirmationController.onPageLoad().url
+
+          verify(mockNddService).deletePrepopulatedJourneyData(any())(any())
+        }
+      }
+
       "must proceed normally when AddPaymentPlanEndDatePage is false (no end date required)" in {
         val startDate = LocalDate.of(2025, 8, 1)
         val startDateDetails = PlanStartDateDetails(startDate, "2025-8-1")

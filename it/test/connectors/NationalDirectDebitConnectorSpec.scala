@@ -21,11 +21,10 @@ import com.github.tomakehurst.wiremock.http.Fault
 import itutil.ApplicationWithWiremock
 import models.requests.{ChrisSubmissionRequest, GenerateDdiRefRequest, PaymentPlanDuplicateCheckRequest, WorkingDaysOffsetRequest}
 import models.responses.*
-import models.{DirectDebitSource, PaymentDateDetails, PaymentPlanType, PaymentsFrequency, PlanStartDateDetails, YourBankDetailsWithAuddisStatus}
+import models.{DirectDebitSource, PaymentDateDetails, PaymentPlanType, PaymentsFrequency, PlanStartDateDetails, PrepopulatedJourneyData, YourBankDetailsWithAuddisStatus}
 import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.*
-import play.api.http.Status.{BAD_REQUEST, CONFLICT, CREATED, INTERNAL_SERVER_ERROR, NOT_FOUND, OK}
 import play.api.libs.json.Json
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
 
@@ -1088,6 +1087,74 @@ class NationalDirectDebitConnectorSpec extends ApplicationWithWiremock with Matc
         ex shouldBe a[UpstreamErrorResponse]
       }
     }
+  }
+
+  "getPrepopulatedJourneyData" should {
+
+    val prepopulatedJourneyDataJson = Json.parse(
+      """{
+        |  "paymentPlanType": "singlePaymentPlan",
+        |  "directDebitSource": "sa",
+        |  "paymentReference": "1234567890",
+        |  "amountInPence": 1000
+        |}""".stripMargin
+    )
+
+    val prepopulatedJourneyData = PrepopulatedJourneyData(
+      PaymentPlanType.SinglePaymentPlan,
+      DirectDebitSource.SA,
+      "1234567890",
+      1000L
+    )
+
+    val getPrepopulatedJourneyDataUrl = "/national-direct-debit/journey"
+
+    "successfully retrieve data" in {
+      stubFor(
+        get(urlPathMatching(getPrepopulatedJourneyDataUrl))
+          .willReturn(
+            aResponse()
+              .withStatus(OK)
+              .withBody(prepopulatedJourneyDataJson.toString)
+          )
+      )
+
+      val result = connector.getPrepopulatedJourneyData().futureValue
+      result shouldBe Some(prepopulatedJourneyData)
+    }
+
+    "return None if a 404 is returned" in {
+      stubFor(
+        get(urlPathMatching(getPrepopulatedJourneyDataUrl))
+          .willReturn(
+            aResponse()
+              .withStatus(NOT_FOUND)
+          )
+      )
+
+      val result = connector.getPrepopulatedJourneyData().futureValue
+      result shouldBe None
+    }
+
+  }
+
+  "deletePrepopulatedJourneyData" should {
+    
+    val getPrepopulatedJourneyDataUrl = "/national-direct-debit/journey"
+
+    "return successfully" in {
+      stubFor(
+        delete(urlPathMatching(getPrepopulatedJourneyDataUrl))
+          .willReturn(
+            aResponse()
+              .withStatus(OK)
+          )
+      )
+
+      val result = connector.deletePrepopulatedJourneyData().futureValue
+      result shouldBe ()
+    }
+
   }
 
 }

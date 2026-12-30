@@ -27,12 +27,13 @@ import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import queries.ExistingDirectDebitIdentifierQuery
 import repositories.SessionRepository
+import services.NationalDirectDebitService
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.DirectDebitSourceView
 
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.Try
 
 @Singleton
 class DirectDebitSourceController @Inject() (
@@ -43,6 +44,7 @@ class DirectDebitSourceController @Inject() (
   getData: DataRetrievalAction,
   requireData: DataRequiredAction,
   formProvider: DirectDebitSourceFormProvider,
+  nationalDirectDebitService: NationalDirectDebitService,
   val controllerComponents: MessagesControllerComponents,
   view: DirectDebitSourceView
 )(implicit ec: ExecutionContext)
@@ -55,7 +57,8 @@ class DirectDebitSourceController @Inject() (
   def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) { implicit request =>
     val answers = request.userAnswers
     val preparedForm = answers.get(DirectDebitSourcePage) match {
-      case None        => form
+      case None =>
+        answers.get(PrepopulatedJourneyDataPage).fold(form)(prepopulatedData => form.fill(prepopulatedData.directDebitSource))
       case Some(value) => form.fill(value)
     }
 
@@ -83,8 +86,7 @@ class DirectDebitSourceController @Inject() (
         value => {
           val originalAnswers = request.userAnswers
 
-          Future
-            .fromTry(setDirectDebitSource(originalAnswers, value))
+          setDirectDebitSource(originalAnswers, value)
             .flatMap { updatedAnswers =>
               sessionRepository.set(updatedAnswers).map { _ =>
                 Redirect(navigator.nextPage(DirectDebitSourcePage, mode, updatedAnswers))
@@ -98,28 +100,36 @@ class DirectDebitSourceController @Inject() (
       )
   }
 
-  private def setDirectDebitSource(userAnswers: UserAnswers, newValue: DirectDebitSource): Try[UserAnswers] = {
+  private def setDirectDebitSource(userAnswers: UserAnswers, newValue: DirectDebitSource)(using HeaderCarrier): Future[UserAnswers] = {
     val oldValue = userAnswers.get(DirectDebitSourcePage)
-    if (oldValue.contains(newValue)) {
-      userAnswers
-        .remove(CreateConfirmationPage)
-        .flatMap(_.set(DirectDebitSourcePage, newValue))
+    val newAnswers = Future.fromTry(
+      if (oldValue.contains(newValue)) {
+        userAnswers
+          .remove(CreateConfirmationPage)
+          .flatMap(_.set(DirectDebitSourcePage, newValue))
+      } else {
+        userAnswers
+          .remove(CreateConfirmationPage)
+          .flatMap(_.remove(PaymentPlanTypePage))
+          .flatMap(_.remove(PaymentReferencePage))
+          .flatMap(_.remove(PaymentsFrequencyPage))
+          .flatMap(_.remove(TotalAmountDuePage))
+          .flatMap(_.remove(PlanStartDatePage))
+          .flatMap(_.remove(AddPaymentPlanEndDatePage))
+          .flatMap(_.remove(PlanEndDatePage))
+          .flatMap(_.remove(PaymentDatePage))
+          .flatMap(_.remove(TellAboutThisPaymentPage))
+          .flatMap(_.remove(YearEndAndMonthPage))
+          .flatMap(_.remove(RegularPaymentAmountPage))
+          .flatMap(_.remove(PaymentAmountPage))
+          .flatMap(cleanedAnswers => cleanedAnswers.set(DirectDebitSourcePage, newValue))
+      }
+    )
+
+    if (userAnswers.get(PrepopulatedJourneyDataPage).exists(_.directDebitSource != newValue)) {
+      newAnswers.flatMap(nationalDirectDebitService.deletePrepopulatedJourneyData)
     } else {
-      userAnswers
-        .remove(CreateConfirmationPage)
-        .flatMap(_.remove(PaymentPlanTypePage))
-        .flatMap(_.remove(PaymentReferencePage))
-        .flatMap(_.remove(PaymentsFrequencyPage))
-        .flatMap(_.remove(TotalAmountDuePage))
-        .flatMap(_.remove(PlanStartDatePage))
-        .flatMap(_.remove(AddPaymentPlanEndDatePage))
-        .flatMap(_.remove(PlanEndDatePage))
-        .flatMap(_.remove(PaymentDatePage))
-        .flatMap(_.remove(TellAboutThisPaymentPage))
-        .flatMap(_.remove(YearEndAndMonthPage))
-        .flatMap(_.remove(RegularPaymentAmountPage))
-        .flatMap(_.remove(PaymentAmountPage))
-        .flatMap(cleanedAnswers => cleanedAnswers.set(DirectDebitSourcePage, newValue))
+      newAnswers
     }
   }
 }

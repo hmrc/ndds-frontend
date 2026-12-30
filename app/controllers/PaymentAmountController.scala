@@ -19,13 +19,15 @@ package controllers
 import controllers.actions.*
 import forms.PaymentAmountFormProvider
 import models.DirectDebitSource.PAYE
-import models.Mode
+import models.{Mode, UserAnswers}
 import navigation.Navigator
-import pages.{DirectDebitSourcePage, PaymentAmountPage, TellAboutThisPaymentPage}
+import pages.{DirectDebitSourcePage, PaymentAmountPage, PrepopulatedJourneyDataPage, TellAboutThisPaymentPage}
 import play.api.data.Form
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import repositories.SessionRepository
+import services.NationalDirectDebitService
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import views.html.PaymentAmountView
 
@@ -41,6 +43,7 @@ class PaymentAmountController @Inject() (
   getData: DataRetrievalAction,
   requireData: DataRequiredAction,
   formProvider: PaymentAmountFormProvider,
+  nationalDirectDebitService: NationalDirectDebitService,
   val controllerComponents: MessagesControllerComponents,
   view: PaymentAmountView
 )(implicit ec: ExecutionContext)
@@ -52,7 +55,8 @@ class PaymentAmountController @Inject() (
   def onPageLoad(mode: Mode): Action[AnyContent] = (identify andThen getData andThen requireData) { implicit request =>
     val answers = request.userAnswers
     val preparedForm = answers.get(PaymentAmountPage) match {
-      case None        => form
+      case None =>
+        answers.get(PrepopulatedJourneyDataPage).fold(form)(prepopulatedData => form.fill(BigDecimal(prepopulatedData.amountInPence) / 100))
       case Some(value) => form.fill(value)
     }
     val selectedAnswers = answers.get(DirectDebitSourcePage)
@@ -82,9 +86,18 @@ class PaymentAmountController @Inject() (
           },
         value =>
           for {
-            updatedAnswers <- Future.fromTry(request.userAnswers.set(PaymentAmountPage, value))
+            updatedAnswers <- updateAnswers(value, request.userAnswers)
             _              <- sessionRepository.set(updatedAnswers)
           } yield Redirect(navigator.nextPage(PaymentAmountPage, mode, updatedAnswers))
       )
+  }
+
+  private def updateAnswers(amount: BigDecimal, userAnswers: UserAnswers)(using HeaderCarrier): Future[UserAnswers] = {
+    val newAnswers = Future.fromTry(userAnswers.set(PaymentAmountPage, amount))
+
+    if (userAnswers.get(PrepopulatedJourneyDataPage).exists(p => (BigDecimal(p.amountInPence) / 100) != amount))
+      newAnswers.flatMap(nationalDirectDebitService.deletePrepopulatedJourneyData)
+    else
+      newAnswers
   }
 }

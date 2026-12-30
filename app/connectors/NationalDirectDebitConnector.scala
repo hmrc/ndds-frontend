@@ -40,7 +40,7 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
 
   def retrieveDirectDebits()(implicit hc: HeaderCarrier): Future[NddResponse] = {
     http
-      .get(url"$nationalDirectDebitBaseUrl/direct-debits")(hc)
+      .get(url"$nationalDirectDebitBaseUrl/direct-debits")
       .execute[NddResponse]
   }
 
@@ -90,19 +90,19 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
 
   def retrieveDirectDebitPaymentPlans(directDebitReference: String)(implicit hc: HeaderCarrier): Future[NddDDPaymentPlansResponse] = {
     http
-      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans")(hc)
+      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans")
       .execute[NddDDPaymentPlansResponse]
   }
 
   def getPaymentPlanDetails(directDebitReference: String, paymentPlanReference: String)(implicit hc: HeaderCarrier): Future[PaymentPlanResponse] = {
     http
-      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference")(hc)
+      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference")
       .execute[PaymentPlanResponse]
   }
 
   def lockPaymentPlan(directDebitReference: String, paymentPlanReference: String)(implicit hc: HeaderCarrier): Future[AmendLockResponse] = {
     http
-      .put(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/lock")(hc)
+      .put(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/lock")
       .execute[AmendLockResponse]
   }
 
@@ -120,8 +120,20 @@ class NationalDirectDebitConnector @Inject() (config: ServicesConfig, http: Http
     paymentPlanReference: String
   )(implicit hc: HeaderCarrier): Future[Option[AdvanceNoticeResponse]] = {
     http
-      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/advance-notice-details")(hc)
+      .get(url"$nationalDirectDebitBaseUrl/direct-debits/$directDebitReference/payment-plans/$paymentPlanReference/advance-notice-details")
       .execute[Option[AdvanceNoticeResponse]]
   }
+
+  private val prepopulatedJourneyUrl = url"$nationalDirectDebitBaseUrl/journey"
+
+  def getPrepopulatedJourneyData()(implicit hc: HeaderCarrier): Future[Option[PrepopulatedJourneyData]] =
+    http
+      .get(prepopulatedJourneyUrl)
+      .execute[Option[PrepopulatedJourneyData]]
+
+  def deletePrepopulatedJourneyData()(implicit hc: HeaderCarrier): Future[Unit] =
+    http
+      .delete(prepopulatedJourneyUrl)
+      .execute[Unit]
 
 }
